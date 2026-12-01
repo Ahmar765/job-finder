@@ -1,111 +1,198 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" alt="Job Finder ? multi-source job search" width="100%">
+</p>
+
+<p align="center">
+  <a href="https://github.com/Ahmar765/job-finder/actions/workflows/ci.yml"><img src="https://github.com/Ahmar765/job-finder/actions/workflows/ci.yml/badge.svg" alt="Automated checks"></a>
+  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white" alt="Python 3.11 or newer">
+  <img src="https://img.shields.io/badge/Sources-13-168C76" alt="13 supported sources">
+  <img src="https://img.shields.io/badge/Export-Excel-217346?logo=googlesheets&logoColor=white" alt="Excel export">
+</p>
+
 # Job Finder
 
-The browser version uses Firebase Hosting and a Python backend on Vercel Hobby.
-See [DEPLOYMENT.md](DEPLOYMENT.md) for setup, free-hosting limits, and local web
-development. The desktop application below remains available.
+Search 13 job sources from one place, filter by role and workplace, and export
+matching listings to a verified Excel workbook. Use the Windows desktop app,
+the browser interface, or the command line. Source failures and partial results
+are reported so you can see what each search actually covered.
 
-Run `setup.bat` once, then `start.bat` to open the desktop app. Choose a role,
-country, date range and sources, then search. Matches are deduplicated and
-exported to Excel. `fetch_jobs.bat` runs the same search from the saved YAML.
+[Quick start](#quick-start) ? [Platforms](#supported-platforms) ?
+[Configuration](#configuration) ? [Architecture](docs/ARCHITECTURE.md) ?
+[Deployment](DEPLOYMENT.md) ? [Contributing](CONTRIBUTING.md)
 
-All **13 supported platforms are enabled** in the saved configuration. Searches
-run across eight platforms concurrently, with live completion counts in the GUI
-and CLI. LinkedIn descriptions use four workers with the existing global request
-spacing, preserving remote-work verification. Remote OK processes its feed
-without per-record sleeps, and public-board workers reuse HTTP connections.
-The GUI's **Select all platforms** button re-enables every platform. The CLI's
-`--all-sources` option checks them all for one run without changing saved settings.
-This checks every supported platform; it cannot guarantee access to every job
-board on the internet or every listing behind sign-in.
+## What it does
 
-The country dropdown includes **Worldwide** first, followed by countries in
-alphabetical order. Worldwide removes geographic restrictions from source
-queries and includes country-specific listings from across the world; it does
-not mean every listing accepts applicants from every country. Other selected
-filters, such as Remote only and Exclude Pakistan, still apply.
+- **Searches concurrently:** checks up to eight sources at once by default, with per-source progress and diagnostics.
+- **Matches role variants:** recognizes QA, full-stack, and AI engineering title families while checking workplace requirements.
+- **Applies useful filters:** posting dates, remote or hybrid work, country, and optional company/location preferences.
+- **Combines results:** removes duplicate title/company pairs while preserving source attribution and original listing links.
+- **Exports reliable workbooks:** sanitizes fetched text, verifies the saved row count, and preserves the previous export if saving fails.
+- **Handles interrupted access:** bounded retries, rate-limit reporting, LinkedIn caches, and an optional local Windows connector.
 
-## Platforms
+The search adapters use public APIs, RSS feeds, and public pages. No job-board
+login or paid search API key is required. Access and coverage depend on each source.
 
-| Platform | Fetch method | Coverage / access |
+## Quick start
+
+### Windows desktop
+
+Install **Python 3.11 or newer** with Tkinter and add Python to your PATH.
+Then clone the repository:
+
+```powershell
+git clone https://github.com/Ahmar765/job-finder.git
+cd job-finder
+```
+
+Run `setup.bat` once, then run `start.bat`. Choose a role, location, date range,
+and platforms before searching. The bundled configuration contains a saved date
+window, so update it to the period you want to search.
+
+### Local browser interface
+
+From the repository root:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-web.txt
+python scripts/web_server.py
+```
+
+Open **http://127.0.0.1:8765**. On macOS/Linux, activate the environment with
+`source .venv/bin/activate`. Only the desktop interface needs Tkinter.
+
+### Command line
+
+With the environment active, edit `config/settings.yaml`, then run:
+
+```powershell
+python scripts/fetch_jobs.py
+```
+
+To check every supported source for a single run:
+
+```powershell
+python scripts/fetch_jobs.py --all-sources
+```
+
+On Windows, `fetch_jobs.bat` runs the saved configuration. Add `--open` to the
+Python command to open the resulting workbook automatically on Windows.
+
+## Supported platforms
+
+| Source | Retrieval | Coverage |
 | --- | --- | --- |
-| LinkedIn Jobs | Public guest search and details | Role and location search, bounded by `max_pages` |
-| Remote OK | Public JSON API | Current feed; filtering happens locally |
-| Remotive | Public JSON API | Current feed; filtering happens locally |
+| LinkedIn Jobs | Public guest search and details | Role/location queries with bounded pagination |
+| Remote OK | Public JSON API | Current feed |
+| Remotive | Public JSON API | Current feed |
 | Jobicy | Public JSON API | Role tag and geography search |
-| Himalayas | Public JSON search API | Role/country search, `max_pages` defaults to 3 |
-| We Work Remotely | Public RSS | Recent feed, links and source attribution preserved |
-| Startup.jobs | Public RSS | Latest 50 listings from the last 14 days; remote feed selected when requested |
-| Wellfound | Public embedded listing data | Listings on the public landing page, not the complete signed-in database |
-| Wellfound Remote Jobs | Public embedded listing data | Remote landing-page listings; deduplicated against Wellfound |
-| Y Combinator | Public listing cards | Listings on the public jobs page; dates are unavailable on these cards |
-| Arc | Public embedded listing data | Listings present on the public remote jobs page |
-| AI Jobs | Public listing cards at aijobs.ai | Public jobs page; exact posting dates unavailable |
-| Hacker News: Who Is Hiring? | Official HN Firebase API | Latest 2 hiring threads, first 300 top-level comments each; recognizes explicit roles near the start of a comment |
+| Himalayas | Public JSON search API | Role/country queries with bounded pagination |
+| We Work Remotely | Public RSS | Recent feed |
+| Startup.jobs | Public RSS | Recent listings, including a remote feed |
+| Wellfound | Embedded public listing data | Public landing page |
+| Wellfound Remote Jobs | Embedded public listing data | Remote landing page; deduplicated with Wellfound |
+| Y Combinator | Public listing cards | Public jobs page; dates may be missing |
+| Arc | Embedded public listing data | Public remote jobs page |
+| AI Jobs | Public listing cards | Public aijobs.ai jobs page; dates may be missing |
+| Hacker News: Who Is Hiring? | Official HN Firebase API | Bounded recent threads and top-level comments |
 
-No authentication, anti-bot bypass, browser automation, paid services or API
-keys are included.
+See [source behavior and detailed limits](docs/SOURCES.md). HTML adapters can
+break when public layouts change; landing-page adapters do not cover a platform's
+entire database. Selecting every platform does not guarantee every job is retrieved.
 
-Public HTML layouts can change. Landing-page adapters offer limited coverage and
-may produce no matches for a narrow role. Country is sent to LinkedIn, Jobicy and
-Himalayas; it is not a universal geographic filter for other feeds. Listings with
-missing dates are excluded unless `search.include_undated` is enabled. The saved
-date range is set in the GUI or `config/settings.yaml`.
+## Configuration
 
-## Configuration and checks
+`config/settings.yaml` is shared by desktop and CLI searches. Important settings:
 
-`config/settings.yaml` controls enabled sources, output and search preferences.
-New sources appear as checkboxes in the scrollable GUI. The existing sources are
-retained, including Jobicy. `performance.source_workers` controls platform
-concurrency (1–16; default 8). `sources.linkedin.detail_workers` controls description
-workers (1–8; default 4); `detail_delay_seconds` spaces request starts globally.
-The saved LinkedIn settings now space search requests by 2 seconds and description
-requests by 1.5 seconds. HTTP 429 searches retry at most twice, using `Retry-After`
-when supplied or 5/10-second backoff. A server wait longer than
-`max_retry_wait_seconds` (default 60) stops this platform instead of retrying early.
-Persistent rate limits preserve fetched cards, stop further LinkedIn queries and
-description checks, and start an in-process cooldown of at least five minutes.
-Other platforms continue. This improves recovery but cannot guarantee public
-LinkedIn access.
-Jobicy expands the QA alias to `quality assurance`, because its API rejects
-two-character keyword filters. Its current feed has a limited publication window;
-see [Jobicy's API documentation](https://jobicy.com/jobs-rss-feed).
+| Setting | Purpose |
+| --- | --- |
+| `search.keywords` | Requested role names |
+| `search.location` | Country or `Worldwide` |
+| `search.start_date` / `search.end_date` | Inclusive posting-date window (`YYYY-MM-DD`) |
+| `search.remote_only` / `search.include_hybrid` | Workplace preferences |
+| `search.include_undated` | Include records whose posting date is unavailable |
+| `search.exclude_pakistan` / `search.us_company_only` | Optional geography/company restrictions |
+| `sources.<name>.enabled` | Include or skip a platform |
+| `performance.source_workers` | Concurrent source workers (default 8) |
+| `output.directory` / `output.filename` | Export destination |
 
-Each GUI/CLI search writes `output/latest_search_report.json`, including searches
-with no matches. It records every platform as `ok`, `partial`, `failed`, or
-`disabled`, with timings, raw counts, filtering reasons and coverage warnings.
-Feed/page limits are shown explicitly. A failed platform does not stop others.
-Per-job decision logs use Python logging instead of printing hundreds of records.
+With **Worldwide + Remote only**, listings that explicitly restrict remote work
+to a country/region are filtered out. Listings without a stated restriction may
+remain eligible; missing location information does not prove global eligibility.
+Verify application requirements on the original listing.
 
-Excel export cleans invalid control characters in fetched text and verifies that
-the saved job-row count equals the filtered match count before publishing the
-workbook. A failed export preserves the previous file. If Excel has the configured
-filename open, a fresh timestamped filename is saved; use **Open Excel** in the app
-to open that exact result. The completion log displays the verified count and
-full path. `latest_search_report.json` also records export status, filename and
-verified row count separately from search matches. Descriptions stay in their
-cells, with compact row heights so more jobs are visible; select a cell or expand
-its row to read the complete exported description.
+The checked-in settings are a saved search, including optional exclusion filters.
+Review these preferences before your first run. Web searches use the form values
+and tighter platform limits described in [DEPLOYMENT.md](DEPLOYMENT.md).
 
-Run the offline tests with:
+## Results and diagnostics
+
+Desktop and CLI searches write results under `output/`:
+
+- An Excel workbook containing matched listings and original URLs.
+- `latest_search_report.json`, including each platform's status (`ok`, `partial`, `failed`, or `disabled`), timing, counts, filter decisions, and export verification.
+
+If Excel has the target file open, the application saves a timestamped filename
+and reports that exact path. A successful search with zero matches still writes
+a diagnostics report. Web searches display source status and provide an Excel download.
+
+## Optional LinkedIn connector
+
+When LinkedIn blocks cloud requests, run `start_linkedin_connector.bat` on the
+same computer as your browser and select **Check connector** in the web app.
+The connector listens on `127.0.0.1:8765` and supports LinkedIn searches only.
+Close it or press Ctrl+C to stop it. The regular local web server and connector
+cannot use port 8765 at the same time.
+
+To package the standalone Windows connector, run `build_linkedin_connector.bat`.
+Build dependencies are listed in `requirements-connector-build.txt`; generated
+executables and ZIP archives are excluded from Git. Local requests remain subject
+to LinkedIn rate limits. See [connector setup](DEPLOYMENT.md#free-local-linkedin-connector).
+
+## Development
 
 ```powershell
-.\.venv\Scripts\python.exe -m pytest scripts/tests -q
+python -m pip install -r requirements-dev.txt
+python -m pytest scripts/tests -q
+node --check web/app.js
+node --check web/config.js
+node --check web/linkedin-cache.js
+node --test scripts/tests/test_linkedin_browser_cache.mjs
 ```
 
-`pytest` is needed only for development and is not a runtime dependency.
-Run the bounded live source check with:
+GitHub Actions runs the offline Python suite on Windows and Linux with Python
+3.11?3.13, plus browser JavaScript checks on Node.js 22.
+To make a bounded live source check, run `python scripts/probe_sources.py`.
+It writes `output/latest_source_check.json` and returns a nonzero exit code when
+a source fails. Live checks depend on network availability and platform access.
 
-```powershell
-.\.venv\Scripts\python.exe scripts/probe_sources.py
+```text
+job-finder/
+??? .github/                 # CI, issue forms, pull request template
+??? config/settings.yaml     # Saved desktop/CLI search preferences
+??? docs/                    # Architecture, source details, banner
+??? scripts/
+?   ??? job_finder/          # Adapters, matching, filtering, reports, export
+?   ??? tests/               # Offline Python and browser-cache regression tests
+?   ??? gui.py               # Tkinter desktop interface
+?   ??? fetch_jobs.py        # CLI entry point
+?   ??? web_server.py        # Flask API and local web entry point
+?   ??? linkedin_connector.py
+??? web/                     # Browser interface
+??? app.py                   # WSGI entry point
+??? Dockerfile               # Container deployment
+??? DEPLOYMENT.md            # Hosting and connector instructions
 ```
 
-The connectivity check attempts all 13 adapters, caps pagination at one page,
-and HN at 15 comments. It writes
-`output/latest_source_check.json` and exits nonzero if a platform fails. Its record
-counts are before final filtering and are not total platform coverage or a
-benchmark of a full search with your saved page limits.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a change and
+[SECURITY.md](SECURITY.md) for private vulnerability reporting.
 
-Primary integration references: [Himalayas API](https://himalayas.app/api),
-[We Work Remotely RSS](https://weworkremotely.com/remote-job-rss-feed),
-[Startup.jobs feeds](https://startup.jobs/api), and
-[Hacker News API](https://github.com/HackerNews/API).
+## Deployment
+
+The repository includes Firebase Hosting, Vercel, Docker, and Render configuration.
+Existing hostnames and Firebase SDK settings describe the current installation;
+configure your own projects and permitted origins before deploying a separate copy.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for setup, limits, and verification.
+
+Maintained by [Ahmar765](https://github.com/Ahmar765).

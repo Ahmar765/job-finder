@@ -6,6 +6,7 @@ import re
 import logging
 from datetime import datetime
 
+from job_finder.countries import COUNTRIES, is_worldwide
 from job_finder.models import JobListing
 from job_finder.work_type import is_fully_remote, work_type_label
 from job_finder.work_type import classify_work_type as _classify_work_type
@@ -43,6 +44,40 @@ _PAKISTAN_MARKERS = (
     "faisalabad", "peshawar", "multan", "sialkot", "gujranwala", "bahawalpur",
     "quetta", "sindh", "punjab, pakistan", "pakistan only", "based in pakistan",
     "located in pakistan", "must be in pakistan", "remote - pakistan", "remote pakistan",
+)
+
+_REMOTE_WORLDWIDE = re.compile(
+    r"\b(?:remote\s+(?:work\s+)?(?:worldwide|globally|from any country|anywhere in (?:the )?world|"
+    r"in all countries)|(?:worldwide|global) remote|work from anywhere(?: in (?:the )?world)?)\b"
+)
+_US_REMOTE_RESTRICTION = re.compile(
+    r"\b(?:only|limited to|restricted to|available only to|open only to|must be|must reside|must live|"
+    r"must be located|remote only in|remote from|remote within|based in|reside in|located in)"
+    r"\b[^.\n]{0,80}\b(?:u\.?\s*s\.?\s*a?\.?|united states(?: of america)?|american citizens?)\b"
+    r"|\b(?:u\.?\s*s\.?\s*a?\.?|united states(?: of america)?|american citizens?)\b"
+    r"[^.\n]{0,60}\b(?:only|citizenship required|citizens only|residents only|applicants only|"
+    r"candidates only|work authorization required)\b"
+    r"|\bonly\s+(?:u\.?\s*s\.?\s*)?citizens\b",
+    re.I,
+)
+_COUNTRY_WORDS = tuple(country for country in COUNTRIES if country.lower() != "worldwide")
+_COUNTRY_LOCATION = re.compile(
+    r"\b(?:" + "|".join(re.escape(country) for country in sorted(_COUNTRY_WORDS, key=len, reverse=True))
+    + r"|u\.?\s*s\.?\s*a?\.?|u\.?\s*k\.?|u\.?\s*a\.?\s*e\.?|e\.?\s*u\.?)\b", re.I
+)
+_REGION_LOCATION = re.compile(
+    r"\b(?:europe|european union|eea|emea|apac|asia pacific|latin america|latam|"
+    r"north america|south america|the americas|dach|middle east|africa)\b", re.I
+)
+_DESCRIPTION_GEO_RESTRICTION = re.compile(
+    r"\b(?:only|limited to|restricted to|available exclusively to|available only to|open only to|"
+    r"must be based in|must reside in|must live in|must be located in|eligible to work in|"
+    r"based in|reside in|located in|remote from|remote in|remote within|applicants? (?:based|located) in|"
+    r"candidates? (?:based|located) in|residents? of|citizens? of)\b[^.\n]{0,65}\b(?:" +
+    "|".join(re.escape(country) for country in sorted(_COUNTRY_WORDS, key=len, reverse=True)) +
+    r"|u\.?\s*s\.?\s*a?\.?|u\.?\s*k\.?)\b|\b(?:united states|u\.?\s*s\.?\s*a?\.?)\b[^.\n]{0,65}"
+    r"\b(?:citizenship required|citizen only|residents only|applicants only|candidates only|"
+    r"work authorization required)\b", re.I
 )
 
 
@@ -113,6 +148,28 @@ def is_pakistan_job(job: JobListing) -> bool:
     remaining = [re.sub(r"\bremote\b|[()\-]", " ", part).strip() for part in parts]
     remaining = [part for part in remaining if part]
     return all(any(m in part for m in _PAKISTAN_MARKERS) or part == "pk" for part in remaining)
+
+
+def is_worldwide_remote_restricted(job: JobListing) -> bool:
+    """Return True when a remote listing is explicitly limited by geography."""
+    location = job.location.strip()
+    description = (job.description or "").lower()
+    if _US_REMOTE_RESTRICTION.search(description):
+        return True
+    if _REMOTE_WORLDWIDE.search(description):
+        return False
+    if re.search(r"\b(?:worldwide|global|globally|anywhere|remote)\b", location, re.I) and not _COUNTRY_LOCATION.search(location):
+        return False
+    normalized_location = re.sub(r"[^a-z]+", " ", location.lower()).strip()
+    if not normalized_location or normalized_location in {"remote", "work from home", "wfh"}:
+        return False
+    if _COUNTRY_LOCATION.search(normalized_location) or _REGION_LOCATION.search(normalized_location):
+        return True
+    # Locations such as "Boston, MA" disclose a US market without spelling out
+    # the country. Only interpret two-letter codes in the conventional city/state form.
+    if _has_us_state(location):
+        return True
+    return bool(_DESCRIPTION_GEO_RESTRICTION.search(description))
 
 
 def is_us_based_company(job: JobListing) -> bool:
@@ -205,6 +262,12 @@ def apply_filters(jobs: list[JobListing], settings: dict, diagnostics: dict | No
         if exclude_pakistan and is_pakistan_job(job):
             count(job, "pakistan")
             log.debug("Rejected %s: Pakistan location/restriction", job.title)
+            continue
+
+        if (search.get("location") and requested_wp == "remote"
+                and is_worldwide(search["location"]) and is_worldwide_remote_restricted(job)):
+            count(job, "location")
+            log.debug("Rejected %s: remote eligibility is limited to specific locations", job.title)
             continue
 
         # 2. Date range

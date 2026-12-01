@@ -32,7 +32,7 @@ async function api(path, options = {}, target = base) {
   try {
     response = await fetch(`${target}${path}`, { ...options, signal: options.signal || AbortSignal.timeout(310000) });
   } catch (error) {
-    if (target === connectorBase) throw new Error('The LinkedIn connector could not be reached. Start start_linkedin_connector.bat on this computer and allow the browser connection, then try again.');
+    if (target === connectorBase) throw new Error('The LinkedIn connector could not be reached. Start StartConnector.bat and allow the browser connection, then try again.');
     throw error;
   }
   const data = await response.json().catch(() => ({ error: 'The server is starting up. Please try again in a minute.' }));
@@ -54,7 +54,7 @@ $('check-connector').addEventListener('click', async () => {
   $('connector-status').textContent = 'Checking the connector on this computer…';
   try {
     const health = await api('/api/health', { signal: AbortSignal.timeout(8000) }, connectorBase);
-    if (!health.linkedin_connector) throw new Error('A different local server is running. Stop it and open start_linkedin_connector.bat.');
+    if (!health.linkedin_connector) throw new Error('A different local server is running on port 8765. Close it, then start StartConnector.bat.');
     $('local-linkedin').checked = true;
     try { localStorage.setItem('jobfinder.linkedin.connector', '1'); } catch {}
     $('connector-status').textContent = 'Connected. LinkedIn will use this computer; keep the connector running.';

@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an improvement or a new source integration.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem would this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: For a new source, link its public API or feed documentation and describe access requirements.
+    validations:
+      required: true

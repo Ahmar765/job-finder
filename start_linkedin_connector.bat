@@ -1,8 +1,18 @@
 @echo off
 title Job Finder - LinkedIn connector
 cd /d "%~dp0"
+if exist "%~dp0JobFinderLinkedInConnector.exe" (
+    "%~dp0JobFinderLinkedInConnector.exe"
+    pause
+    exit /b %errorlevel%
+)
+if exist "%~dp0dist\JobFinderLinkedInConnector\JobFinderLinkedInConnector.exe" (
+    "%~dp0dist\JobFinderLinkedInConnector\JobFinderLinkedInConnector.exe"
+    pause
+    exit /b %errorlevel%
+)
 if not exist ".venv\Scripts\python.exe" (
-    echo Run setup.bat first, then try again.
+    echo Standalone build not found. Run build_linkedin_connector.bat or setup.bat first.
     pause
     exit /b 1
 )

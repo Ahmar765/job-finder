@@ -23,6 +23,12 @@ Keep the connector running and search normally; other platforms, merging and
 Excel export continue using Vercel. No LinkedIn secret, token or login is needed.
 Close the connector or press Ctrl+C to stop it. It must be restarted after reboot.
 
+The live site also offers a standalone Windows x64 ZIP. Download and extract it,
+then run `StartConnector.bat`; it bundles Python and the required libraries, so
+recipients do not need the source project or a Python installation. Build a new
+package with `build_linkedin_connector.bat`, then deploy Firebase Hosting to
+publish the refreshed ZIP.
+
 The connector binds only `127.0.0.1:8765`, allows the Firebase origins, validates
 the Host header, and serves only health checks and LinkedIn source requests.
 It uses the same filters and limits as the cloud API. Caches distinguish cloud
@@ -37,6 +43,8 @@ engineering/developer title, both full-stack and AI evidence, and at least one
 of those specialisms in the title. Ordinary full-stack jobs that only mention
 AI coding assistants are excluded. Source queries use up to three title families;
 the user's date, remote and geography filters are applied after retrieval.
+
+When the location filter is **Worldwide**, jobs naming a country/region or explicitly limiting remote eligibility to a geography are excluded. Jobs with no geographic restriction in the listing data remain eligible because missing location text alone does not prove a restriction.
 
 ## Deploy the backend
 
