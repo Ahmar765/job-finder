@@ -44,7 +44,7 @@ of those specialisms in the title. Ordinary full-stack jobs that only mention
 AI coding assistants are excluded. Source queries use up to three title families;
 the user's date, remote and geography filters are applied after retrieval.
 
-When the location filter is **Worldwide**, jobs naming a country/region or explicitly limiting remote eligibility to a geography are excluded. Jobs with no geographic restriction in the listing data remain eligible because missing location text alone does not prove a restriction.
+When **Worldwide** and **Remote only** are selected, jobs naming a country/region or explicitly limiting remote eligibility to a geography are excluded. Jobs with no geographic restriction in the listing data remain eligible because missing location text alone does not prove a restriction. Searches without an explicit worldwide selection, or with remote-only filtering disabled, retain country-specific jobs.
 
 ## Deploy the backend
 
