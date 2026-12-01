@@ -21,6 +21,7 @@ On macOS/Linux, activate with `source .venv/bin/activate`.
 
 ```powershell
 python -m pytest scripts/tests -q
+python scripts/check_secrets.py
 node --check web/app.js
 node --check web/config.js
 node --check web/linkedin-cache.js
@@ -41,5 +42,5 @@ command uses the network and writes a report under `output/`.
 - Document what the adapter can retrieve and where coverage is limited.
 
 Keep changes focused. Never commit credentials, exported job data, local logs,
-virtual environments, or packaged executables. The checked-in Firebase client
-configuration is public SDK configuration; deployment credentials belong outside Git.
+virtual environments, or packaged executables. API keys and deployment credentials
+belong outside Git. The web interface uses the Flask API without a Firebase SDK key.

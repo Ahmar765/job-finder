@@ -155,6 +155,7 @@ to LinkedIn rate limits. See [connector setup](DEPLOYMENT.md#free-local-linkedin
 ```powershell
 python -m pip install -r requirements-dev.txt
 python -m pytest scripts/tests -q
+python scripts/check_secrets.py
 node --check web/app.js
 node --check web/config.js
 node --check web/linkedin-cache.js
@@ -191,8 +192,8 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) before submitting a change and
 ## Deployment
 
 The repository includes Firebase Hosting, Vercel, Docker, and Render configuration.
-Existing hostnames and Firebase SDK settings describe the current installation;
-configure your own projects and permitted origins before deploying a separate copy.
+Existing hostnames describe the current installation; configure your own projects
+and permitted origins before deploying a separate copy. The frontend needs no Google API key.
 See [DEPLOYMENT.md](DEPLOYMENT.md) for setup, limits, and verification.
 
 Maintained by [Ahmar765](https://github.com/Ahmar765).

@@ -10,5 +10,5 @@ Remove personal information, job exports, and tokens from attachments.
 
 The local LinkedIn connector should bind only to `127.0.0.1`. Do not expose its
 port to a public network. Deployment secrets and service-account files must stay
-outside the repository. Firebase web SDK configuration in `web/config.js` is
-client-visible configuration, not a backend credential.
+outside the repository. The browser does not require a Firebase SDK or API key;
+Firebase Hosting serves the static files independently.

@@ -85,8 +85,8 @@ The legacy background-search API is disabled on Vercel.
 npx firebase-tools deploy --only hosting --project jobs-tool --account ahmar400174@gmail.com
 ```
 
-Only `web/` is published at https://jobs-tool.web.app. Firebase client
-configuration is public SDK configuration, not a deployment credential.
+Only `web/` is published at https://jobs-tool.web.app. The browser uses the Flask
+API directly and does not require the Firebase SDK or a Google API key.
 The production API URL is configured as `https://jobtool1.vercel.app`.
 
 ## Verification and coverage

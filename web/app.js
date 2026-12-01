@@ -1,10 +1,5 @@
-import { API_BASE_URL, firebaseConfig } from './config.js';
+import { API_BASE_URL } from './config.js';
 import { FRESH_MS, readLinkedInCache, saveLinkedInCache, cachedLinkedInResult } from './linkedin-cache.js';
-
-// Firebase initialization is independent from search availability.
-import('https://www.gstatic.com/firebasejs/12.4.0/firebase-app.js')
-  .then(({ initializeApp }) => initializeApp(firebaseConfig))
-  .catch(() => console.info('Firebase SDK could not load; search is still available.'));
 
 const $ = id => document.getElementById(id);
 const base = API_BASE_URL.replace(/\/$/, '');
